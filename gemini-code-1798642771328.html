@@ -1,0 +1,613 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TG Prince — Forza x GTA 3D Open World</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; user-select: none; font-family: 'Segoe UI', system-ui, sans-serif; }
+    body { overflow: hidden; background: #05070c; color: #fff; }
+    canvas { display: block; width: 100vw; height: 100vh; }
+
+    /* Cyberpunk Orange-Neon HUD */
+    #hud { position: fixed; inset: 0; pointer-events: none; z-index: 10; }
+    .panel {
+      background: rgba(8, 12, 22, 0.72);
+      border: 1px solid rgba(255, 115, 0, 0.55);
+      box-shadow: 0 0 18px rgba(255, 102, 0, 0.22);
+      backdrop-filter: blur(8px);
+      border-radius: 10px;
+      padding: 12px 16px;
+    }
+
+    #top-bar {
+      position: fixed; top: 14px; left: 14px; right: 14px;
+      display: flex; justify-content: space-between; align-items: flex-start; gap: 12px;
+      pointer-events: auto;
+    }
+    .brand { font-weight: 900; font-size: 18px; letter-spacing: 2px; color: #ff7b00; text-shadow: 0 0 10px rgba(255,123,0,0.6); }
+    .sub { font-size: 11px; color: #cbd5e1; letter-spacing: 1px; }
+
+    .controls-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    button, label.btn {
+      background: rgba(255, 115, 0, 0.14);
+      border: 1px solid #ff7b00;
+      color: #fff; padding: 6px 12px; border-radius: 6px;
+      font-size: 12px; font-weight: 700; cursor: pointer;
+      transition: 0.2s; letter-spacing: 0.5px;
+    }
+    button:hover, label.btn:hover, button.active {
+      background: #ff7b00; color: #05070c; box-shadow: 0 0 12px rgba(255,123,0,0.7);
+    }
+    input[type="file"] { display: none; }
+
+    #speed-panel { position: fixed; right: 20px; bottom: 20px; min-width: 210px; text-align: right; }
+    #speed-val { font-size: 48px; font-weight: 900; line-height: 1; color: #ff8c00; text-shadow: 0 0 14px rgba(255,140,0,0.55); }
+    .unit { font-size: 12px; color: #94a3b8; letter-spacing: 2px; }
+    .bar-wrap { width: 100%; height: 8px; background: rgba(255,255,255,0.12); border-radius: 4px; overflow: hidden; margin-top: 8px; }
+    #nitro-bar { height: 100%; width: 100%; background: linear-gradient(90deg, #00e5ff, #ff7b00); transition: width 0.08s; }
+    #stamina-bar { height: 100%; width: 100%; background: linear-gradient(90deg, #22c55e, #eab308); transition: width 0.08s; }
+
+    #mode-panel { position: fixed; left: 20px; bottom: 20px; font-size: 12px; line-height: 1.55; max-width: 300px; }
+    .tag { display: inline-block; padding: 2px 7px; border-radius: 4px; background: #ff7b00; color: #05070c; font-weight: 800; font-size: 10px; margin-right: 6px; }
+    #wanted { color: #ff3b30; font-weight: 900; letter-spacing: 3px; font-size: 16px; margin-top: 4px; }
+    #clock { font-weight: 700; color: #00e5ff; }
+    #hint { position: fixed; top: 82px; left: 50%; transform: translateX(-50%); font-size: 12px; opacity: 0.9; background: rgba(0,0,0,0.55); padding: 5px 12px; border-radius: 20px; border: 1px solid rgba(255,255,255,0.15); }
+  </style>
+</head>
+<body>
+  <div id="hud">
+    <div id="top-bar">
+      <div class="panel">
+        <div class="brand">TG PRINCE</div>
+        <div class="sub">FORZA × GTA • <span id="clock">DAY</span></div>
+      </div>
+
+      <div class="panel controls-row">
+        <button id="map-highway" class="active">Highway</button>
+        <button id="map-barcelona">Barcelona</button>
+        <button id="map-mountains">Mountains</button>
+        <button id="toggle-rain" class="active">Rain: ON</button>
+        <button id="toggle-daynight">Cycle: Auto</button>
+        <button id="toggle-mode">Mode: Drive (F)</button>
+        <label class="btn" for="glb-upload">Load .GLB Car</label>
+        <input id="glb-upload" type="file" accept=".glb,.gltf" />
+      </div>
+    </div>
+
+    <div id="hint">Click screen for Mouse-Look • WASD Drive/Walk • Space Handbrake • Shift Nitro • Double-tap W Sprint • F Exit/Enter Car • E Attack</div>
+
+    <div id="mode-panel" class="panel">
+      <div><span class="tag" id="mode-badge">HYPERCAR</span> Map: <b id="map-name">Open-World Highway</b></div>
+      <div>Traffic: <b>30% Active</b> • Camera: <b id="cam-name">Chase</b> (C)</div>
+      <div id="wanted">★ ★ ★ ★ ★ (0)</div>
+      <div style="margin-top:6px; font-size:11px; color:#cbd5e1;">
+        Stamina (GTA On-Foot)
+        <div class="bar-wrap"><div id="stamina-bar"></div></div>
+      </div>
+    </div>
+
+    <div id="speed-panel" class="panel">
+      <div id="speed-val">0</div>
+      <div class="unit">KM / H &nbsp;|&nbsp; MAX 1000</div>
+      <div style="font-size:11px; color:#cbd5e1; margin-top:8px;">NITRO (HOLD SHIFT)</div>
+      <div class="bar-wrap"><div id="nitro-bar"></div></div>
+    </div>
+  </div>
+
+  <!-- Three.js + GLTFLoader via ES Modules -->
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+    // --- Core Renderer & Scene ---
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x0b132b);
+    scene.fog = new THREE.FogExp2(0x0b132b, 0.0022);
+
+    const camera = new THREE.PerspectiveCamera(68, window.innerWidth / window.innerHeight, 0.2, 2500);
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.15;
+    document.body.appendChild(renderer.domElement);
+
+    // --- Dynamic Day/Night Lighting (5 min day / 1 min night) ---
+    const hemiLight = new THREE.HemisphereLight(0x88ccff, 0x222233, 0.8);
+    scene.add(hemiLight);
+
+    const sunLight = new THREE.DirectionalLight(0xfff4d6, 2.2);
+    sunLight.position.set(120, 220, 100);
+    sunLight.castShadow = true;
+    sunLight.shadow.mapSize.set(2048, 2048);
+    sunLight.shadow.camera.near = 10;
+    sunLight.shadow.camera.far = 600;
+    const s = 180;
+    sunLight.shadow.camera.left = -s; sunLight.shadow.camera.right = s;
+    sunLight.shadow.camera.top = s; sunLight.shadow.camera.bottom = -s;
+    scene.add(sunLight);
+
+    // --- State ---
+    const state = {
+      map: 'highway',
+      rain: true,
+      autoCycle: true,
+      cycleTime: 0, // 0..360s (300s day + 60s night)
+      mode: 'drive', // 'drive' | 'foot'
+      camMode: 0, // 0: Chase, 1: Close, 2: Hood
+      speed: 0, // m/s (1000 km/h ≈ 277.78 m/s)
+      maxSpeed: 1000 / 3.6,
+      nitro: 100,
+      stamina: 100,
+      isSprinting: false,
+      lastWTap: 0,
+      wanted: 0,
+      yaw: 0,
+      camYawOffset: 0,
+      camPitch: 0.22,
+      carHeading: 0,
+      playerHeading: 0,
+    };
+
+    const keys = {};
+    window.addEventListener('keydown', (e) => {
+      const k = e.key.toLowerCase();
+      if (k === 'w' && !keys['w']) {
+        const now = performance.now();
+        if (now - state.lastWTap < 280) state.isSprinting = true;
+        state.lastWTap = now;
+      }
+      keys[k] = true;
+      if (k === 'f') toggleMode();
+      if (k === 'c') {
+        state.camMode = (state.camMode + 1) % 3;
+        document.getElementById('cam-name').textContent = ['Chase', 'Close', 'Hood'][state.camMode];
+      }
+      if (k === 'e' && state.mode === 'foot') triggerAttack();
+    });
+    window.addEventListener('keyup', (e) => {
+      const k = e.key.toLowerCase();
+      keys[k] = false;
+      if (k === 'w') state.isSprinting = false;
+    });
+
+    // Mouse-Look Free Camera
+    let isPointerLocked = false;
+    renderer.domElement.addEventListener('click', () => {
+      renderer.domElement.requestPointerLock?.();
+    });
+    document.addEventListener('pointerlockchange', () => {
+      isPointerLocked = document.pointerLockElement === renderer.domElement;
+    });
+    window.addEventListener('mousemove', (e) => {
+      if (!isPointerLocked && e.buttons !== 1) return;
+      state.camYawOffset -= e.movementX * 0.004;
+      state.camPitch = Math.max(-0.1, Math.min(0.85, state.camPitch + e.movementY * 0.003));
+    });
+
+    // --- World / Maps Group ---
+    const worldGroup = new THREE.Group();
+    scene.add(worldGroup);
+
+    const roadMat = new THREE.MeshStandardMaterial({
+      color: 0x161922,
+      roughness: 0.14, // wet rain reflection look
+      metalness: 0.55
+    });
+
+    function clearWorld() {
+      while (worldGroup.children.length) worldGroup.remove(worldGroup.children[0]);
+      traffic.length = 0;
+      npcs.length = 0;
+      police.length = 0;
+    }
+
+    const traffic = [];
+    const npcs = [];
+    const police = [];
+
+    function buildMap(mapType) {
+      clearWorld();
+      state.map = mapType;
+      document.getElementById('map-name').textContent =
+        mapType === 'highway' ? 'Open-World Highway' :
+        mapType === 'barcelona' ? 'Barcelona City' : 'Mountain Pass';
+
+      // Ground
+      const groundColor = mapType === 'mountains' ? 0x1e2c1f : mapType === 'barcelona' ? 0x26262a : 0x11151d;
+      const ground = new THREE.Mesh(
+        new THREE.PlaneGeometry(4000, 4000),
+        new THREE.MeshStandardMaterial({ color: groundColor, roughness: state.rain ? 0.25 : 0.85, metalness: state.rain ? 0.3 : 0.05 })
+      );
+      ground.rotation.x = -Math.PI / 2;
+      ground.receiveShadow = true;
+      worldGroup.add(ground);
+
+      // Main Road Ribbon
+      const road = new THREE.Mesh(new THREE.PlaneGeometry(34, 4000), roadMat);
+      road.rotation.x = -Math.PI / 2;
+      road.position.y = 0.05;
+      road.receiveShadow = true;
+      worldGroup.add(road);
+
+      // Center & side lane markers
+      const dashMat = new THREE.MeshBasicMaterial({ color: mapType === 'barcelona' ? 0xffaa00 : 0xffffff });
+      for (let z = -1800; z < 1800; z += 22) {
+        const dash = new THREE.Mesh(new THREE.PlaneGeometry(0.45, 9), dashMat);
+        dash.rotation.x = -Math.PI / 2;
+        dash.position.set(0, 0.08, z);
+        worldGroup.add(dash);
+      }
+
+      // Buildings / Mountains / Barcelona blocks
+      for (let i = -30; i <= 30; i++) {
+        for (const side of [-1, 1]) {
+          const z = i * 48;
+          if (mapType === 'mountains') {
+            const h = 25 + Math.random() * 85;
+            const rock = new THREE.Mesh(
+              new THREE.ConeGeometry(28 + Math.random() * 20, h, 7),
+              new THREE.MeshStandardMaterial({ color: 0x333c36, roughness: 0.9 })
+            );
+            rock.position.set(side * (48 + Math.random() * 70), h / 2, z);
+            rock.castShadow = true;
+            worldGroup.add(rock);
+          } else {
+            const h = mapType === 'barcelona' ? 18 + Math.random() * 48 : 14 + Math.random() * 65;
+            const col = mapType === 'barcelona'
+              ? [0xd9b38c, 0xc2956e, 0x8f7e70, 0x4b5563][Math.floor(Math.random() * 4)]
+              : [0x1e293b, 0x0f172a, 0x334155][Math.floor(Math.random() * 3)];
+            const bldg = new THREE.Mesh(
+              new THREE.BoxGeometry(20, h, 24),
+              new THREE.MeshStandardMaterial({ color: col, roughness: 0.5, metalness: 0.2 })
+            );
+            bldg.position.set(side * (36 + Math.random() * 24), h / 2, z);
+            bldg.castShadow = true;
+            bldg.receiveShadow = true;
+            worldGroup.add(bldg);
+
+            // Neon strip accents
+            if (Math.random() > 0.45) {
+              const neon = new THREE.Mesh(
+                new THREE.BoxGeometry(0.4, 0.4, 24),
+                new THREE.MeshBasicMaterial({ color: side === 1 ? 0xff7b00 : 0x00e5ff })
+              );
+              neon.position.set(side * 25.5, 4 + Math.random() * 10, z);
+              worldGroup.add(neon);
+            }
+          }
+        }
+      }
+
+      // 30% Active Traffic Cars
+      for (let i = 0; i < 12; i++) {
+        const tc = createSimpleCar(Math.random() > 0.5 ? 0x38bdf8 : 0xf43f5e, 1);
+        const lane = i % 2 === 0 ? -7 : 7;
+        tc.position.set(lane, 0, -i * 120 + 200);
+        tc.userData = { speed: (i % 2 === 0 ? 1 : -1) * (18 + Math.random() * 14) };
+        worldGroup.add(tc);
+        traffic.push(tc);
+      }
+
+      // NPCs (for GTA-style interaction)
+      for (let i = 0; i < 14; i++) {
+        const npc = createCharacter(0x94a3b8);
+        npc.position.set((i % 2 === 0 ? -19 : 19), 0, -i * 42 + 120);
+        npc.userData = { alive: true, vx: 0, vz: (Math.random() > 0.5 ? 1 : -1) * 1.6 };
+        worldGroup.add(npc);
+        npcs.push(npc);
+      }
+    }
+
+    // --- Hypercar & Character ---
+    function createSimpleCar(color = 0xff5e00, scale = 1) {
+      const g = new THREE.Group();
+      const body = new THREE.Mesh(
+        new THREE.BoxGeometry(2.1 * scale, 0.72 * scale, 4.6 * scale),
+        new THREE.MeshStandardMaterial({ color, metalness: 0.85, roughness: 0.18 })
+      );
+      body.position.y = 0.65 * scale;
+      body.castShadow = true;
+      g.add(body);
+
+      const cabin = new THREE.Mesh(
+        new THREE.BoxGeometry(1.75 * scale, 0.55 * scale, 2.2 * scale),
+        new THREE.MeshStandardMaterial({ color: 0x0b1020, metalness: 0.9, roughness: 0.08 })
+      );
+      cabin.position.set(0, 1.18 * scale, -0.15 * scale);
+      g.add(cabin);
+
+      // Neon underglow
+      const glow = new THREE.Mesh(
+        new THREE.PlaneGeometry(2.3 * scale, 4.8 * scale),
+        new THREE.MeshBasicMaterial({ color: 0xff7b00, transparent: true, opacity: 0.55, side: THREE.DoubleSide })
+      );
+      glow.rotation.x = -Math.PI / 2;
+      glow.position.y = 0.08;
+      g.add(glow);
+
+      // Headlights
+      const hlMat = new THREE.MeshBasicMaterial({ color: 0xe0f2fe });
+      for (const sx of [-0.75, 0.75]) {
+        const hl = new THREE.Mesh(new THREE.BoxGeometry(0.4 * scale, 0.16 * scale, 0.12 * scale), hlMat);
+        hl.position.set(sx * scale, 0.68 * scale, -2.32 * scale);
+        g.add(hl);
+      }
+      return g;
+    }
+
+    function createCharacter(color = 0x22c55e) {
+      const g = new THREE.Group();
+      const torso = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.9, 0.38), new THREE.MeshStandardMaterial({ color }));
+      torso.position.y = 1.25; torso.castShadow = true;
+      const head = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.42, 0.42), new THREE.MeshStandardMaterial({ color: 0xf1c27d }));
+      head.position.y = 1.98;
+      const legs = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.85, 0.34), new THREE.MeshStandardMaterial({ color: 0x1e293b }));
+      legs.position.y = 0.45;
+      g.add(torso, head, legs);
+      return g;
+    }
+
+    let car = createSimpleCar(0xff5e00, 1);
+    scene.add(car);
+
+    const player = createCharacter(0xff7b00);
+    player.visible = false;
+    scene.add(player);
+
+    // Custom .GLB Car Loader
+    const loader = new GLTFLoader();
+    document.getElementById('glb-upload').addEventListener('change', (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const url = URL.createObjectURL(file);
+      loader.load(url, (gltf) => {
+        const pos = car.position.clone();
+        const rot = car.rotation.clone();
+        scene.remove(car);
+        car = gltf.scene;
+        car.position.copy(pos);
+        car.rotation.copy(rot);
+        car.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+        scene.add(car);
+      });
+    });
+
+    // --- Rain Particles ---
+    const rainCount = 1600;
+    const rainGeo = new THREE.BufferGeometry();
+    const rainPos = new Float32Array(rainCount * 3);
+    for (let i = 0; i < rainCount; i++) {
+      rainPos[i * 3] = (Math.random() - 0.5) * 140;
+      rainPos[i * 3 + 1] = Math.random() * 60;
+      rainPos[i * 3 + 2] = (Math.random() - 0.5) * 140;
+    }
+    rainGeo.setAttribute('position', new THREE.BufferAttribute(rainPos, 3));
+    const rainPoints = new THREE.Points(rainGeo, new THREE.PointsMaterial({ color: 0x99ccff, size: 0.25, transparent: true, opacity: 0.6 }));
+    scene.add(rainPoints);
+
+    // --- Mode & Police ---
+    function toggleMode() {
+      if (state.mode === 'drive') {
+        state.mode = 'foot';
+        state.speed = 0;
+        player.visible = true;
+        player.position.set(car.position.x + 2.4, 0, car.position.z);
+        document.getElementById('mode-badge').textContent = 'ON FOOT (GTA)';
+        document.getElementById('toggle-mode').textContent = 'Mode: Foot (F)';
+      } else {
+        if (player.position.distanceTo(car.position) < 6) {
+          state.mode = 'drive';
+          player.visible = false;
+          document.getElementById('mode-badge').textContent = 'HYPERCAR';
+          document.getElementById('toggle-mode').textContent = 'Mode: Drive (F)';
+        }
+      }
+    }
+
+    function addWanted() {
+      if (state.wanted < 5) {
+        state.wanted++;
+        const pc = createSimpleCar(0x1d4ed8, 1);
+        pc.position.set(car.position.x + (Math.random() > 0.5 ? 20 : -20), 0, car.position.z + 90);
+        worldGroup.add(pc);
+        police.push(pc);
+      }
+      document.getElementById('wanted').textContent = '★ '.repeat(state.wanted) + '☆ '.repeat(5 - state.wanted) + `(${state.wanted})`;
+    }
+
+    function triggerAttack() {
+      for (const npc of npcs) {
+        if (npc.userData.alive && npc.position.distanceTo(player.position) < 4.5) {
+          npc.userData.alive = false;
+          npc.rotation.x = Math.PI / 2;
+          npc.position.y = 0.25;
+          addWanted();
+        }
+      }
+    }
+
+    // --- UI Buttons ---
+    const mapBtns = ['highway', 'barcelona', 'mountains'];
+    mapBtns.forEach(m => {
+      document.getElementById(`map-${m}`).addEventListener('click', (e) => {
+        mapBtns.forEach(x => document.getElementById(`map-${x}`).classList.remove('active'));
+        e.target.classList.add('active');
+        buildMap(m);
+      });
+    });
+    document.getElementById('toggle-rain').addEventListener('click', (e) => {
+      state.rain = !state.rain;
+      rainPoints.visible = state.rain;
+      roadMat.roughness = state.rain ? 0.14 : 0.72;
+      e.target.textContent = `Rain: ${state.rain ? 'ON' : 'OFF'}`;
+      e.target.classList.toggle('active', state.rain);
+    });
+    document.getElementById('toggle-daynight').addEventListener('click', (e) => {
+      state.autoCycle = !state.autoCycle;
+      e.target.textContent = `Cycle: ${state.autoCycle ? 'Auto' : 'Manual'}`;
+      if (!state.autoCycle) state.cycleTime = (state.cycleTime > 300) ? 100 : 320;
+    });
+    document.getElementById('toggle-mode').addEventListener('click', toggleMode);
+
+    buildMap('highway');
+
+    // --- Game Loop ---
+    const clock = new THREE.Clock();
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.05);
+
+      // Day/Night Cycle (300s Day, 60s Night)
+      if (state.autoCycle) state.cycleTime = (state.cycleTime + dt) % 360;
+      const isNight = state.cycleTime >= 300;
+      const targetBg = isNight ? new THREE.Color(0x050814) : new THREE.Color(0x5fa8d3);
+      scene.background.lerp(targetBg, 0.03);
+      scene.fog.color.copy(scene.background);
+      sunLight.intensity = THREE.MathUtils.lerp(sunLight.intensity, isNight ? 0.35 : 2.2, 0.03);
+      hemiLight.intensity = THREE.MathUtils.lerp(hemiLight.intensity, isNight ? 0.25 : 0.85, 0.03);
+      document.getElementById('clock').textContent = isNight ? 'NIGHT' : 'DAY';
+
+      if (state.mode === 'drive') {
+        const accel = keys['w'] ? 58 : keys['s'] ? -45 : 0;
+        const braking = keys[' '];
+        const nitroActive = keys['shift'] && state.nitro > 1 && keys['w'];
+
+        if (nitroActive) {
+          state.nitro = Math.max(0, state.nitro - dt * 28);
+          state.speed += 95 * dt;
+        } else {
+          state.nitro = Math.min(100, state.nitro + dt * 7);
+        }
+
+        state.speed += accel * dt;
+        if (braking) state.speed *= Math.max(0, 1 - dt * 5.5);
+        else if (!keys['w'] && !keys['s']) state.speed *= Math.max(0, 1 - dt * 0.85);
+
+        state.speed = THREE.MathUtils.clamp(state.speed, -35, state.maxSpeed);
+
+        const steer = (keys['a'] ? 1 : 0) - (keys['d'] ? 1 : 0);
+        if (Math.abs(state.speed) > 0.5) {
+          state.carHeading += steer * dt * 2.1 * (state.speed >= 0 ? 1 : -1) * Math.min(1, 35 / (Math.abs(state.speed) + 15));
+        }
+
+        car.rotation.y = state.carHeading;
+        car.position.x -= Math.sin(state.carHeading) * state.speed * dt;
+        car.position.z -= Math.cos(state.carHeading) * state.speed * dt;
+
+        // Hit NPCs with car
+        for (const npc of npcs) {
+          if (npc.userData.alive && npc.position.distanceTo(car.position) < 2.6 && Math.abs(state.speed) > 8) {
+            npc.userData.alive = false;
+            npc.rotation.x = Math.PI / 2;
+            npc.position.y = 0.25;
+            addWanted();
+          }
+        }
+
+        // Camera Chase + Mouse-Look
+        const dist = [11.5, 7.5, 0.4][state.camMode];
+        const height = [4.2, 2.8, 1.45][state.camMode];
+        const angle = state.carHeading + state.camYawOffset;
+        const desiredCam = new THREE.Vector3(
+          car.position.x + Math.sin(angle) * dist,
+          car.position.y + height + state.camPitch * 4,
+          car.position.z + Math.cos(angle) * dist
+        );
+        camera.position.lerp(desiredCam, 0.14);
+        camera.lookAt(car.position.x, car.position.y + 1.4, car.position.z);
+        document.getElementById('speed-val').textContent = Math.round(Math.abs(state.speed) * 3.6);
+      } else {
+        // GTA On-Foot Mode
+        let moveSpeed = 5.5;
+        if (state.isSprinting && state.stamina > 0) {
+          moveSpeed = 12;
+          state.stamina = Math.max(0, state.stamina - dt * 24);
+          if (state.stamina === 0) state.isSprinting = false;
+        } else {
+          state.stamina = Math.min(100, state.stamina + dt * 15);
+        }
+
+        const f = (keys['w'] ? 1 : 0) - (keys['s'] ? 1 : 0);
+        const r = (keys['d'] ? 1 : 0) - (keys['a'] ? 1 : 0);
+        if (f !== 0 || r !== 0) {
+          const ang = state.camYawOffset + Math.atan2(r, f);
+          player.position.x -= Math.sin(ang) * moveSpeed * dt;
+          player.position.z -= Math.cos(ang) * moveSpeed * dt;
+          player.rotation.y = ang;
+        }
+
+        const camPos = new THREE.Vector3(
+          player.position.x + Math.sin(state.camYawOffset) * 7,
+          player.position.y + 3.2 + state.camPitch * 3,
+          player.position.z + Math.cos(state.camYawOffset) * 7
+        );
+        camera.position.lerp(camPos, 0.15);
+        camera.lookAt(player.position.x, player.position.y + 1.4, player.position.z);
+        document.getElementById('speed-val').textContent = Math.round((f || r ? moveSpeed : 0) * 3.6);
+      }
+
+      // Update Traffic, NPCs & Police
+      traffic.forEach(tc => {
+        tc.position.z += tc.userData.speed * dt;
+        if (tc.position.z > car.position.z + 800) tc.position.z -= 1600;
+        if (tc.position.z < car.position.z - 800) tc.position.z += 1600;
+      });
+      npcs.forEach(npc => {
+        if (!npc.userData.alive) return;
+        npc.position.z += npc.userData.vz * dt;
+      });
+      police.forEach(pc => {
+        const target = state.mode === 'drive' ? car.position : player.position;
+        const dir = new THREE.Vector3().subVectors(target, pc.position);
+        dir.y = 0;
+        if (dir.length() > 8) {
+          dir.normalize();
+          pc.position.addScaledVector(dir, 36 * dt);
+          pc.rotation.y = Math.atan2(-dir.x, -dir.z);
+        }
+      });
+
+      // Rain follows camera
+      if (state.rain) {
+        const arr = rainGeo.attributes.position.array;
+        const focus = state.mode === 'drive' ? car.position : player.position;
+        for (let i = 0; i < rainCount; i++) {
+          arr[i * 3 + 1] -= 48 * dt;
+          if (arr[i * 3 + 1] < 0) {
+            arr[i * 3] = focus.x + (Math.random() - 0.5) * 140;
+            arr[i * 3 + 1] = 45 + Math.random() * 20;
+            arr[i * 3 + 2] = focus.z + (Math.random() - 0.5) * 140;
+          }
+        }
+        rainGeo.attributes.position.needsUpdate = true;
+      }
+
+      document.getElementById('nitro-bar').style.width = `${state.nitro}%`;
+      document.getElementById('stamina-bar').style.width = `${state.stamina}%`;
+
+      renderer.render(scene, camera);
+    }
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    animate();
+  </script>
+</body>
+</html>
