@@ -1,0 +1,453 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>P and N Realistic Game - All Stages</title>
+  <style>
+    * { box-sizing: border-box; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+    html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: #120e1a; font-family: system-ui, sans-serif; color: #fff; }
+    #err { position: fixed; left: 12px; right: 12px; bottom: 115px; z-index: 999; background: rgba(155,28,40,0.96); border: 1px solid #ff8b94; padding: 10px 12px; border-radius: 10px; font-size: 12px; display: none; white-space: pre-wrap; }
+
+    #startScreen {
+      position: fixed; inset: 0; z-index: 500;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      padding: 20px;
+      background: radial-gradient(circle at 75% 24%, rgba(255,138,66,0.34), transparent 48%), linear-gradient(160deg, rgba(16,14,28,0.95), rgba(40,19,40,0.96));
+    }
+    .tag { font-size: 11px; letter-spacing: 2.5px; text-transform: uppercase; color: #ffb16b; font-weight: 800; margin-bottom: 6px; }
+    .title { font-size: clamp(26px, 6vw, 44px); font-weight: 900; margin: 0 0 8px; text-align: center; }
+    .sub { font-size: 12.5px; color: rgba(255,255,255,0.75); margin: 0 0 18px; text-align: center; max-width: 440px; }
+    .modes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; width: 100%; max-width: 520px; margin-bottom: 14px; }
+    .mode { background: rgba(255,255,255,0.08); border: 1.5px solid rgba(255,255,255,0.2); border-radius: 12px; padding: 12px 10px; color: #fff; text-align: left; cursor: pointer; }
+    .mode.active { background: rgba(255,104,26,0.28); border-color: #ff9442; }
+    .mode b { display: block; font-size: 14px; margin-bottom: 3px; }
+    .mode span { display: block; font-size: 11px; opacity: 0.78; line-height: 1.3; }
+    #btnPlay { width: 100%; max-width: 520px; height: 50px; border: none; border-radius: 12px; background: linear-gradient(90deg, #ff5e1a, #ff9933); color: #111; font-size: 15px; font-weight: 900; letter-spacing: 1px; text-transform: uppercase; cursor: pointer; }
+    #assetInfo { margin-top: 10px; font-size: 11px; opacity: 0.75; }
+
+    #status, #missionBox { position: fixed; left: 12px; z-index: 30; display: none; font-size: 12px; background: rgba(0,0,0,0.74); padding: 6px 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.16); }
+    #status { top: 12px; }
+    #missionBox { top: 48px; color: #ffd9a8; font-weight: 700; border-color: rgba(255,153,51,0.42); }
+    #hud { position: fixed; top: 12px; right: 12px; z-index: 30; display: none; flex-direction: column; align-items: flex-end; gap: 7px; }
+    #speedo { background: rgba(0,0,0,0.76); padding: 8px 14px; border-radius: 10px; text-align: right; min-width: 118px; border: 1px solid rgba(255,255,255,0.2); }
+    #speedVal { font-size: 28px; font-weight: 800; line-height: 1; }
+    #speedUnit { font-size: 10px; opacity: 0.82; margin-top: 2px; letter-spacing: 0.8px; }
+    #nitroBarWrap { width: 100%; height: 5px; background: rgba(255,255,255,0.18); border-radius: 4px; margin-top: 6px; overflow: hidden; }
+    #nitroFill { height: 100%; width: 100%; background: linear-gradient(90deg, #00b7ff, #38f9d7); }
+    .hud-row { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+    .hud-btn { color: #fff; background: rgba(15,18,22,0.84); border: 1px solid rgba(255,255,255,0.32); padding: 6px 9px; border-radius: 8px; font-size: 11px; font-weight: 700; cursor: pointer; }
+    .hud-btn.on { background: rgba(255,102,0,0.88); border-color: #fff; }
+
+    #controls { display: none; }
+    .ctrl-group { position: fixed; bottom: 20px; display: flex; gap: 10px; align-items: flex-end; z-index: 25; }
+    #left-controls { left: 16px; }
+    #right-controls { right: 16px; }
+    .btn { width: 62px; height: 62px; border-radius: 50%; background: rgba(15,18,22,0.66); border: 1.5px solid rgba(255,255,255,0.36); color: #fff; display: flex; align-items: center; justify-content: center; touch-action: none; }
+    .btn.active { background: rgba(255,102,0,0.9); transform: scale(0.93); }
+    .btn-tall { height: 80px; border-radius: 18px; width: 60px; }
+    .btn-hb { width: 48px; height: 48px; border-color: rgba(255,70,70,0.82); }
+    .btn-hb.active { background: rgba(230,45,45,0.92); }
+    .btn-nos { width: 48px; height: 48px; border-color: rgba(0,210,255,0.85); color: #6be7ff; }
+    .btn-nos.active { background: rgba(0,170,255,0.85); color: #fff; }
+    svg { width: 25px; height: 25px; pointer-events: none; }
+    .btn-hb svg, .btn-nos svg { width: 20px; height: 20px; }
+  </style>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="err"></div>
+
+  <div id="startScreen">
+    <div class="tag">Nak$h artz &middot; Stages 1-5</div>
+    <h1 class="title">P and N Realistic Game</h1>
+    <p class="sub">Racing, Missions &amp; Free Roam &middot; Nitro, AI Traffic, Gear Synth &amp; Time Toggle</p>
+    <div class="modes">
+      <button class="mode active" data-mode="racing" type="button"><b>Racing</b><span>Checkpoint sprint &amp; timer</span></button>
+      <button class="mode" data-mode="missions" type="button"><b>Missions</b><span>Speed, drift &amp; 600m</span></button>
+      <button class="mode" data-mode="freeroam" type="button"><b>Free Roam</b><span>Open highway cruise</span></button>
+    </div>
+    <button id="btnPlay" type="button">Start Driving</button>
+    <div id="assetInfo">Loading car.glb...</div>
+  </div>
+
+  <div id="status">All Stages &middot; <span id="modeBadge">RACING</span> &middot; <span id="bestBadge">Best: --</span></div>
+  <div id="missionBox">Gate 1 | Time 0.0s</div>
+  <div id="hud">
+    <div id="speedo">
+      <div id="speedVal">0</div>
+      <div id="speedUnit">KM/H &middot; <span id="gearLabel">N</span></div>
+      <div id="nitroBarWrap"><div id="nitroFill"></div></div>
+    </div>
+    <div class="hud-row">
+      <button id="btnCam" class="hud-btn" type="button">CAM: <span id="camLabel">CHASE</span></button>
+      <button id="btnWeather" class="hud-btn" type="button">TIME: <span id="timeLabel">DUSK</span></button>
+      <button id="btnAudio" class="hud-btn" type="button"><span id="audioLabel">SFX OFF</span></button>
+      <button id="btnMenu" class="hud-btn" type="button">MENU</button>
+    </div>
+  </div>
+
+  <div id="controls">
+    <div id="left-controls" class="ctrl-group">
+      <button id="btnLeft" class="btn" aria-label="Left"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M15 18l-6-6 6-6"/></svg></button>
+      <button id="btnRight" class="btn" aria-label="Right"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M9 18l6-6-6-6"/></svg></button>
+    </div>
+    <div id="right-controls" class="ctrl-group">
+      <button id="btnNitro" class="btn btn-nos" aria-label="Nitro"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M13 2L3 14h7l-1 8 10-12h-7l1-8z"/></svg></button>
+      <button id="btnHandbrake" class="btn btn-hb" aria-label="Handbrake"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="9"/><path d="M10 15V9h2.6a1.9 1.9 0 0 1 0 3.8H10"/></svg></button>
+      <button id="btnBrake" class="btn btn-tall" aria-label="Brake"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 5v14M6 13l6 6 6-6"/></svg></button>
+      <button id="btnGas" class="btn btn-tall" aria-label="Gas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button>
+    </div>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+    const errEl = document.getElementById('err');
+    const showErr = (m) => { errEl.style.display = 'block'; errEl.textContent = String(m); };
+    window.addEventListener('error', (e) => showErr(e.message || e.error || 'Runtime error'));
+    window.addEventListener('unhandledrejection', (e) => showErr(e.reason?.message || e.reason || 'Promise error'));
+
+    const startScreen = document.getElementById('startScreen');
+    const assetInfoEl = document.getElementById('assetInfo');
+    const statusEl = document.getElementById('status');
+    const bestBadgeEl = document.getElementById('bestBadge');
+    const missionBoxEl = document.getElementById('missionBox');
+    const hudEl = document.getElementById('hud');
+    const controlsEl = document.getElementById('controls');
+    const modeBadgeEl = document.getElementById('modeBadge');
+    const speedValEl = document.getElementById('speedVal');
+    const gearLabelEl = document.getElementById('gearLabel');
+    const nitroFillEl = document.getElementById('nitroFill');
+    const camLabelEl = document.getElementById('camLabel');
+    const timeLabelEl = document.getElementById('timeLabel');
+    const audioBtn = document.getElementById('btnAudio');
+    const audioLabelEl = document.getElementById('audioLabel');
+
+    let bestSpeed = 0;
+    try { bestSpeed = Number(localStorage.getItem('pn_best_kmh') || 0) || 0; } catch (_) {}
+    if (bestSpeed > 0) bestBadgeEl.textContent = `Best: ${bestSpeed} KM/H`;
+
+    let gameMode = 'racing', started = false, raceTime = 0, raceGate = 1, missionStep = 1;
+    let driftScore = 0, topSpeedSeen = 0, distanceDriven = 0, nitro = 100;
+
+    document.querySelectorAll('.mode').forEach((card) => {
+      card.addEventListener('click', () => {
+        document.querySelectorAll('.mode').forEach((c) => c.classList.remove('active'));
+        card.classList.add('active');
+        gameMode = card.dataset.mode || 'racing';
+      });
+    });
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.15;
+    document.body.appendChild(renderer.domElement);
+
+    const scene = new THREE.Scene();
+    scene.fog = new THREE.FogExp2(0x4b3341, 0.0021);
+
+    const skyC = document.createElement('canvas'); skyC.width = 16; skyC.height = 256;
+    const sctx = skyC.getContext('2d');
+    const skyTex = new THREE.CanvasTexture(skyC);
+    scene.add(new THREE.Mesh(new THREE.SphereGeometry(780, 20, 12), new THREE.MeshBasicMaterial({ map: skyTex, side: THREE.BackSide, depthWrite: false })));
+
+    const hemi = new THREE.HemisphereLight(0xffc399, 0x221d2b, 1.35);
+    const sun = new THREE.DirectionalLight(0xffcf9e, 2.8); sun.position.set(25, 25, 15);
+    scene.add(hemi, sun);
+
+    const timesOfDay = [
+      { name: 'DUSK', stops: ['#14172b', '#4b2a47', '#d4623f', '#f4a259'], fog: 0x4b3341, sunC: 0xffcf9e, sunI: 2.8, hemiI: 1.3 },
+      { name: 'NIGHT', stops: ['#060812', '#0d1428', '#1a2342', '#262f52'], fog: 0x0e1326, sunC: 0x9ab8ff, sunI: 1.1, hemiI: 0.7 },
+      { name: 'DAY', stops: ['#1e5fa8', '#4fa0e8', '#8fd0ff', '#dff3ff'], fog: 0x9ec9ed, sunC: 0xfff7e6, sunI: 3.0, hemiI: 1.6 }
+    ];
+    let timeIdx = 0;
+    function applyTimeOfDay() {
+      const t = timesOfDay[timeIdx];
+      const g = sctx.createLinearGradient(0, 0, 0, 256);
+      g.addColorStop(0, t.stops[0]); g.addColorStop(0.45, t.stops[1]); g.addColorStop(0.75, t.stops[2]); g.addColorStop(1, t.stops[3]);
+      sctx.fillStyle = g; sctx.fillRect(0, 0, 16, 256);
+      skyTex.needsUpdate = true; scene.fog.color.setHex(t.fog); sun.color.setHex(t.sunC); sun.intensity = t.sunI; hemi.intensity = t.hemiI;
+      timeLabelEl.textContent = t.name;
+    }
+    applyTimeOfDay();
+    document.getElementById('btnWeather').addEventListener('click', () => { timeIdx = (timeIdx + 1) % timesOfDay.length; applyTimeOfDay(); });
+
+    const roadC = document.createElement('canvas'); roadC.width = 512; roadC.height = 512;
+    const rctx = roadC.getContext('2d');
+    rctx.fillStyle = '#1b1d24'; rctx.fillRect(0, 0, 512, 512);
+    rctx.fillStyle = '#e6eaf0'; rctx.fillRect(18, 0, 12, 512); rctx.fillRect(482, 0, 12, 512);
+    rctx.fillStyle = '#ffb838'; rctx.fillRect(249, 25, 14, 185); rctx.fillRect(249, 295, 14, 185);
+    const roadTex = new THREE.CanvasTexture(roadC);
+    roadTex.wrapS = THREE.ClampToEdgeWrapping; roadTex.wrapT = THREE.RepeatWrapping; roadTex.repeat.set(1, 140);
+
+    const roadWidth = 15, roadLength = 2400;
+    const road = new THREE.Mesh(new THREE.PlaneGeometry(roadWidth, roadLength), new THREE.MeshStandardMaterial({ map: roadTex, roughness: 0.65 }));
+    road.rotation.x = -Math.PI / 2; scene.add(road);
+
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(2400, 2800), new THREE.MeshStandardMaterial({ color: 0x27202b, roughness: 0.96 }));
+    ground.rotation.x = -Math.PI / 2; ground.position.y = -0.06; scene.add(ground);
+
+    const railMat = new THREE.MeshStandardMaterial({ color: 0xc2c8d2, metalness: 0.75, roughness: 0.35 });
+    const postMat = new THREE.MeshStandardMaterial({ color: 0x3f434c });
+    const lampMat = new THREE.MeshBasicMaterial({ color: 0xffd27d });
+    const lRail = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.5, roadLength), railMat); lRail.position.set(-roadWidth / 2 - 0.65, 0.68, 0);
+    const rRail = lRail.clone(); rRail.position.x = roadWidth / 2 + 0.65; scene.add(lRail, rRail);
+
+    const poleGeo = new THREE.CylinderGeometry(0.08, 0.12, 6.6, 6);
+    const bulbGeo = new THREE.BoxGeometry(0.8, 0.18, 0.35);
+    for (let z = -roadLength / 2 + 40; z < roadLength / 2 - 40; z += 50) {
+      [-1, 1].forEach((side) => {
+        const px = side * (roadWidth / 2 + 1.25);
+        const pole = new THREE.Mesh(poleGeo, postMat); pole.position.set(px, 3.3, z); scene.add(pole);
+        const bulb = new THREE.Mesh(bulbGeo, lampMat); bulb.position.set(px - side * 0.8, 6.5, z); scene.add(bulb);
+      });
+    }
+
+    const mtnMat = new THREE.MeshStandardMaterial({ color: 0x231829, roughness: 1 });
+    for (let i = 0; i < 34; i++) {
+      const side = i % 2 === 0 ? -1 : 1;
+      const r = 80 + Math.random() * 150, h = 55 + Math.random() * 140;
+      const mtn = new THREE.Mesh(new THREE.ConeGeometry(r, h, 5), mtnMat);
+      mtn.position.set(side * (110 + Math.random() * 280), h / 2 - 6, (Math.random() - 0.5) * 2300);
+      scene.add(mtn);
+    }
+
+    const gateGroup = new THREE.Group();
+    const gateMat = new THREE.MeshBasicMaterial({ color: 0xff8c2b, transparent: true, opacity: 0.72 });
+    const pL = new THREE.Mesh(new THREE.BoxGeometry(0.5, 7.5, 0.5), gateMat); pL.position.set(-roadWidth / 2, 3.75, 0);
+    const pR = new THREE.Mesh(new THREE.BoxGeometry(0.5, 7.5, 0.5), gateMat); pR.position.set(roadWidth / 2, 3.75, 0);
+    const pT = new THREE.Mesh(new THREE.BoxGeometry(roadWidth + 1, 0.45, 0.5), gateMat); pT.position.set(0, 7.3, 0);
+    gateGroup.add(pL, pR, pT); gateGroup.position.set(0, 0, 300); scene.add(gateGroup);
+
+    const trafficColors = [0xd94848, 0x3b82f6, 0x10b981, 0xeab308, 0xe5e7eb, 0x8b5cf6];
+    const trafficCars = [];
+    const bodyGeo = new THREE.BoxGeometry(1.9, 0.72, 4.2), cabGeo = new THREE.BoxGeometry(1.62, 0.52, 2.1);
+    for (let i = 0; i < 6; i++) {
+      const grp = new THREE.Group();
+      const mat = new THREE.MeshStandardMaterial({ color: trafficColors[i % trafficColors.length], roughness: 0.4, metalness: 0.5 });
+      const b = new THREE.Mesh(bodyGeo, mat); b.position.y = 0.58;
+      const c = new THREE.Mesh(cabGeo, mat); c.position.set(0, 1.12, -0.2);
+      grp.add(b, c);
+      const laneX = i % 2 === 0 ? -3.4 : 3.4;
+      grp.position.set(laneX, 0, 120 + i * 165);
+      grp.userData = { speed: 15 + (i % 3) * 4, laneX };
+      scene.add(grp); trafficCars.push(grp);
+    }
+
+    const carRoot = new THREE.Group(), carBody = new THREE.Group();
+    carRoot.add(carBody); scene.add(carRoot);
+
+    const brakeMat = new THREE.MeshBasicMaterial({ color: 0xff2211, transparent: true, opacity: 0.16 });
+    const brakeBar = new THREE.Mesh(new THREE.BoxGeometry(1.55, 0.14, 0.08), brakeMat);
+    brakeBar.position.set(0, 0.72, -2.18); carBody.add(brakeBar);
+
+    const nosFlameMat = new THREE.MeshBasicMaterial({ color: 0x22d3ee, transparent: true, opacity: 0 });
+    const nosL = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.9, 8), nosFlameMat);
+    nosL.rotation.x = -Math.PI / 2; nosL.position.set(-0.35, 0.48, -2.55);
+    const nosR = nosL.clone(); nosR.position.x = 0.35; carBody.add(nosL, nosR);
+
+    new GLTFLoader().load('./car.glb', (gltf) => {
+      const m = gltf.scene;
+      const box = new THREE.Box3().setFromObject(m);
+      const sz = box.getSize(new THREE.Vector3());
+      m.scale.setScalar(4.4 / (Math.max(sz.x, sz.y, sz.z) || 1));
+      box.setFromObject(m); m.position.y -= box.min.y;
+      carBody.add(m); assetInfoEl.textContent = 'car.glb loaded.';
+    }, undefined, () => { assetInfoEl.textContent = 'Fallback car active.'; });
+
+    let audioCtx = null, oscMain = null, oscSub = null, gainNode = null, audioOn = false;
+    audioBtn.addEventListener('click', () => {
+      try {
+        if (!audioCtx) {
+          const Ctx = window.AudioContext || window.webkitAudioContext;
+          if (!Ctx) return;
+          audioCtx = new Ctx();
+          oscMain = audioCtx.createOscillator(); oscSub = audioCtx.createOscillator();
+          const filter = audioCtx.createBiquadFilter(); gainNode = audioCtx.createGain();
+          oscMain.type = 'sawtooth'; oscSub.type = 'triangle';
+          filter.type = 'lowpass'; filter.frequency.value = 520; gainNode.gain.value = 0.0001;
+          oscMain.connect(filter); oscSub.connect(filter); filter.connect(gainNode); gainNode.connect(audioCtx.destination);
+          oscMain.start(); oscSub.start();
+        }
+        audioOn = !audioOn;
+        if (audioOn && audioCtx.state === 'suspended') audioCtx.resume();
+        audioBtn.classList.toggle('on', audioOn);
+        audioLabelEl.textContent = audioOn ? 'SFX ON' : 'SFX OFF';
+      } catch (e) { showErr('Audio: ' + (e.message || e)); }
+    });
+
+    const input = { left: false, right: false, gas: false, brake: false, handbrake: false, nitro: false };
+    function bind(id, k) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      const on = (e) => { e.preventDefault(); input[k] = true; el.classList.add('active'); };
+      const off = (e) => { e.preventDefault(); input[k] = false; el.classList.remove('active'); };
+      el.addEventListener('pointerdown', on); el.addEventListener('pointerup', off); el.addEventListener('pointercancel', off); el.addEventListener('pointerleave', off);
+    }
+    bind('btnLeft', 'left'); bind('btnRight', 'right'); bind('btnGas', 'gas');
+    bind('btnBrake', 'brake'); bind('btnHandbrake', 'handbrake'); bind('btnNitro', 'nitro');
+
+    const camModes = ['CHASE', 'FAR', 'HOOD']; let camIdx = 0;
+    document.getElementById('btnCam').addEventListener('click', () => { camIdx = (camIdx + 1) % camModes.length; camLabelEl.textContent = camModes[camIdx]; });
+
+    window.addEventListener('keydown', (e) => {
+      if (e.code === 'ArrowUp' || e.code === 'KeyW') input.gas = true;
+      if (e.code === 'ArrowDown' || e.code === 'KeyS') input.brake = true;
+      if (e.code === 'ArrowLeft' || e.code === 'KeyA') input.left = true;
+      if (e.code === 'ArrowRight' || e.code === 'KeyD') input.right = true;
+      if (e.code === 'Space') input.handbrake = true;
+      if (e.code === 'ShiftLeft' || e.code === 'ShiftRight' || e.code === 'KeyN') input.nitro = true;
+      if (e.code === 'KeyC') { camIdx = (camIdx + 1) % camModes.length; camLabelEl.textContent = camModes[camIdx]; }
+    });
+    window.addEventListener('keyup', (e) => {
+      if (e.code === 'ArrowUp' || e.code === 'KeyW') input.gas = false;
+      if (e.code === 'ArrowDown' || e.code === 'KeyS') input.brake = false;
+      if (e.code === 'ArrowLeft' || e.code === 'KeyA') input.left = false;
+      if (e.code === 'ArrowRight' || e.code === 'KeyD') input.right = false;
+      if (e.code === 'Space') input.handbrake = false;
+      if (e.code === 'ShiftLeft' || e.code === 'ShiftRight' || e.code === 'KeyN') input.nitro = false;
+    });
+
+    const camera = new THREE.PerspectiveCamera(54, window.innerWidth / window.innerHeight, 0.1, 1200);
+    const camPos = new THREE.Vector3(5.6, 2.3, -5.8), camLook = new THREE.Vector3();
+    let speed = 0, heading = 0, steer = 0, pitch = 0, roll = 0;
+    const baseMaxSpeed = 76, nitroMaxSpeed = 96, clock = new THREE.Clock();
+
+    function resetSession() {
+      speed = 0; heading = 0; steer = 0; pitch = 0; roll = 0; nitro = 100;
+      carRoot.position.set(0, 0, 0);
+      raceTime = 0; raceGate = 1; missionStep = 1; driftScore = 0; topSpeedSeen = 0; distanceDriven = 0;
+      gateGroup.position.z = 300;
+      trafficCars.forEach((tc, i) => { tc.position.set(tc.userData.laneX, 0, 120 + i * 165); });
+    }
+
+    document.getElementById('btnPlay').addEventListener('click', () => {
+      resetSession(); started = true;
+      startScreen.style.display = 'none'; statusEl.style.display = 'block'; hudEl.style.display = 'flex'; controlsEl.style.display = 'block';
+      missionBoxEl.style.display = gameMode === 'freeroam' ? 'none' : 'block';
+      modeBadgeEl.textContent = gameMode.toUpperCase();
+    });
+
+    document.getElementById('btnMenu').addEventListener('click', () => {
+      started = false;
+      startScreen.style.display = 'flex';
+      statusEl.style.display = 'none'; missionBoxEl.style.display = 'none'; hudEl.style.display = 'none'; controlsEl.style.display = 'none';
+    });
+
+    window.addEventListener('resize', () => { camera.aspect = window.innerWidth / window.innerHeight; camera.updateProjectionMatrix(); renderer.setSize(window.innerWidth, window.innerHeight); });
+
+    function getGear(kmh, spd) {
+      if (spd < -0.5) return 'R';
+      if (kmh < 4) return 'N';
+      if (kmh < 48) return '1';
+      if (kmh < 88) return '2';
+      if (kmh < 132) return '3';
+      if (kmh < 178) return '4';
+      if (kmh < 225) return '5';
+      return '6';
+    }
+
+    (function loop() {
+      requestAnimationFrame(loop);
+      const dt = Math.min(clock.getDelta(), 0.05), prev = speed;
+      let usingNitro = false;
+
+      if (started) {
+        usingNitro = input.nitro && nitro > 2;
+        if (usingNitro) nitro = Math.max(0, nitro - 32 * dt);
+        else nitro = Math.min(100, nitro + (Math.abs(speed) > 10 ? 12 : 6) * dt);
+        nitroFillEl.style.width = nitro + '%';
+
+        const maxSpd = usingNitro ? nitroMaxSpeed : baseMaxSpeed;
+        let acc = 0;
+        if (input.gas || usingNitro) acc += usingNitro ? 46 : 28;
+        if (input.brake) acc -= speed > 0.5 ? 42 : 15;
+        if (input.handbrake) speed *= Math.max(0, 1 - 3.6 * dt);
+        if (!input.gas && !input.brake && !usingNitro) speed *= Math.max(0, 1 - 1.15 * dt);
+        speed = Math.max(-15, Math.min(maxSpd, speed + acc * dt));
+        if (Math.abs(speed) < 0.08 && !input.gas && !input.brake && !usingNitro) speed = 0;
+
+        steer = THREE.MathUtils.lerp(steer, (input.left ? 1 : 0) - (input.right ? 1 : 0), Math.min(1, dt * 8));
+        const sf = Math.min(1, Math.abs(speed) / 8), dir = speed >= 0 ? 1 : -1;
+        const drifting = input.handbrake && Math.abs(speed) > 6 && Math.abs(steer) > 0.25;
+        heading += steer * 1.95 * sf * (drifting ? 1.55 : 1) * dir * dt;
+
+        const fx = Math.sin(heading), fz = Math.cos(heading);
+        distanceDriven += Math.abs(speed) * dt;
+        carRoot.position.x = THREE.MathUtils.clamp(carRoot.position.x + fx * speed * dt, -roadWidth / 2 + 1.05, roadWidth / 2 - 1.05);
+        carRoot.position.z += fz * speed * dt;
+        if (Math.abs(carRoot.position.z) > roadLength / 2 - 80) { carRoot.position.z = -Math.sign(carRoot.position.z) * (roadLength / 2 - 100); camPos.z = carRoot.position.z - fz * 7.2; }
+        carRoot.rotation.y = heading;
+
+        for (const tc of trafficCars) {
+          tc.position.z += tc.userData.speed * dt;
+          if (tc.position.z < carRoot.position.z - 90) tc.position.z = carRoot.position.z + 240 + Math.random() * 140;
+          if (tc.position.z > carRoot.position.z + 420) tc.position.z = carRoot.position.z + 180 + Math.random() * 90;
+          if (Math.abs(carRoot.position.x - tc.position.x) < 1.85 && Math.abs(carRoot.position.z - tc.position.z) < 4.1) {
+            speed *= 0.45;
+            carRoot.position.x += (carRoot.position.x >= tc.position.x ? 1 : -1) * 1.4;
+          }
+        }
+
+        const longAcc = (speed - prev) / Math.max(dt, 0.001);
+        pitch = THREE.MathUtils.lerp(pitch, THREE.MathUtils.clamp(-longAcc * 0.0024, -0.065, 0.065), Math.min(1, dt * 7));
+        roll = THREE.MathUtils.lerp(roll, THREE.MathUtils.clamp(-steer * sf * (drifting ? 0.08 : 0.048), -0.085, 0.085), Math.min(1, dt * 7));
+        carBody.rotation.x = pitch; carBody.rotation.z = roll;
+
+        brakeMat.opacity = THREE.MathUtils.lerp(brakeMat.opacity, (input.brake || input.handbrake) ? 0.95 : 0.16, Math.min(1, dt * 12));
+        nosFlameMat.opacity = THREE.MathUtils.lerp(nosFlameMat.opacity, usingNitro ? 0.9 : 0, Math.min(1, dt * 14));
+
+        const kmh = Math.round(Math.abs(speed) * 3.6);
+        if (kmh > topSpeedSeen) topSpeedSeen = kmh;
+        if (kmh > bestSpeed) { bestSpeed = kmh; try { localStorage.setItem('pn_best_kmh', String(bestSpeed)); } catch (_) {} bestBadgeEl.textContent = `Best: ${bestSpeed} KM/H`; }
+        if (drifting) driftScore += dt * 40;
+        speedValEl.textContent = kmh; gearLabelEl.textContent = getGear(kmh, speed);
+
+        raceTime += dt; gateGroup.visible = gameMode !== 'freeroam';
+        if (gameMode === 'racing') {
+          if (carRoot.position.z >= gateGroup.position.z) { raceGate += 1; gateGroup.position.z += 350; }
+          missionBoxEl.textContent = `Gate ${raceGate} | Time ${raceTime.toFixed(1)}s`;
+        } else if (gameMode === 'missions') {
+          if (missionStep === 1 && topSpeedSeen >= 140) missionStep = 2;
+          if (missionStep === 2 && driftScore >= 120) missionStep = 3;
+          if (missionStep === 3 && distanceDriven >= 600) missionStep = 4;
+          missionBoxEl.textContent = missionStep === 1 ? `Mission 1/3: 140 KM/H (${topSpeedSeen}/140)` : missionStep === 2 ? `Mission 2/3: Drift (${Math.floor(driftScore)}/120)` : missionStep === 3 ? `Mission 3/3: 600m (${Math.floor(distanceDriven)}/600m)` : `All Complete! ${raceTime.toFixed(1)}s`;
+        }
+      }
+
+      const fx = Math.sin(heading), fz = Math.cos(heading), mode = camModes[camIdx];
+      const ideal = !started ? new THREE.Vector3(5.6, 2.3, -5.8) : mode === 'CHASE' ? new THREE.Vector3(carRoot.position.x - fx * 6.8, carRoot.position.y + 2.3, carRoot.position.z - fz * 6.8) : mode === 'FAR' ? new THREE.Vector3(carRoot.position.x - fx * 10.5, carRoot.position.y + 3.8, carRoot.position.z - fz * 10.5) : new THREE.Vector3(carRoot.position.x + fx * 0.45, carRoot.position.y + 1.15, carRoot.position.z + fz * 0.45);
+      camPos.lerp(ideal, mode === 'HOOD' && started ? 1 : Math.min(1, dt * 6.5));
+      camera.position.copy(camPos);
+      const la = mode === 'HOOD' && started ? 14 : 3.2;
+      camLook.set(carRoot.position.x + fx * la, carRoot.position.y + 1.0, carRoot.position.z + fz * la);
+      camera.lookAt(camLook);
+
+      const kmhNow = Math.round(Math.abs(speed) * 3.6);
+      camera.fov = THREE.MathUtils.lerp(camera.fov, 54 + (Math.abs(speed) / baseMaxSpeed) * 20 + (usingNitro ? 8 : 0), Math.min(1, dt * 5));
+      camera.updateProjectionMatrix();
+
+      if (audioCtx && audioOn && started) {
+        const rpmRatio = ((kmhNow % 46) / 46) * 0.75 + (input.gas || usingNitro ? 0.25 : 0);
+        const freq = 62 + kmhNow * 0.75 + rpmRatio * 140 + (usingNitro ? 45 : 0);
+        oscMain.frequency.setTargetAtTime(freq, audioCtx.currentTime, 0.05);
+        oscSub.frequency.setTargetAtTime(freq * 0.5, audioCtx.currentTime, 0.05);
+        gainNode.gain.setTargetAtTime(input.gas || usingNitro ? 0.085 : 0.028, audioCtx.currentTime, 0.08);
+      } else if (gainNode && audioCtx) gainNode.gain.setTargetAtTime(0.0001, audioCtx.currentTime, 0.08);
+
+      renderer.render(scene, camera);
+    })();
+  </script>
+</body>
+</html>
